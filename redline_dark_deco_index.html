@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>REDLINE: DARK DECO</title>
+<style>
+:root{--red:#c51f35;--gold:#c5a36a;--ink:#08090d}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--ink);font-family:Arial,Helvetica,sans-serif;color:#f4eee6;touch-action:none}
+#game{position:fixed;inset:0}canvas{display:block}
+#vignette{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at center,transparent 38%,rgba(0,0,0,.64) 100%);z-index:2}
+#top{position:fixed;z-index:5;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;align-items:flex-start;pointer-events:none}
+.brand{font-size:12px;letter-spacing:4px;color:var(--gold);font-weight:800;text-shadow:0 2px 8px #000}.mission{margin-top:6px;font-size:10px;letter-spacing:2px;color:#eee}
+#objective{font-size:11px;letter-spacing:1px;text-align:right;max-width:48%;line-height:1.5;text-shadow:0 2px 8px #000}
+#status{position:fixed;z-index:5;top:76px;left:14px;width:145px;font-size:10px;letter-spacing:1px;color:#ddd;text-shadow:0 2px 5px #000}
+.bar{height:4px;background:#373239;margin-top:5px;width:100%}.bar i{display:block;height:100%;width:100%;background:var(--red);transition:width .15s}
+#alert{color:#ff5364;margin-top:7px;min-height:13px}
+#controls{position:fixed;z-index:6;inset:auto 0 0 0;height:190px;pointer-events:none}
+#stick{position:absolute;left:22px;bottom:24px;width:118px;height:118px;border:1px solid #d0b47b66;border-radius:50%;background:#0a0b10aa;pointer-events:auto;touch-action:none}
+#nub{position:absolute;width:48px;height:48px;left:34px;top:34px;border-radius:50%;background:#b51e32aa;border:1px solid #e8c88b;box-shadow:0 0 18px #a21c2c66}
+.actions{position:absolute;right:16px;bottom:22px;display:grid;grid-template-columns:repeat(2,66px);gap:9px;pointer-events:auto}
+button{border:1px solid #c7a56a99;background:#101016d9;color:#f7ead6;border-radius:50%;width:66px;height:66px;font-size:9px;letter-spacing:1px;font-weight:bold;touch-action:none}
+button:active,button.active{background:#9c1d30;color:white;box-shadow:0 0 18px #b51e32}
+#hint{position:fixed;z-index:5;bottom:8px;left:50%;transform:translateX(-50%);font-size:9px;color:#d8c9b2aa;letter-spacing:1px;white-space:nowrap;pointer-events:none}
+#start{position:fixed;z-index:10;inset:0;background:linear-gradient(0deg,#07080dee,#08090d88),radial-gradient(ellipse at 50% 40%,#5c1724,#08090d 68%);display:flex;align-items:center;justify-content:center;text-align:center;padding:24px}
+.panel{max-width:440px}.eyebrow{color:var(--gold);letter-spacing:5px;font-size:10px}.title{font-size:clamp(34px,9vw,64px);font-weight:900;letter-spacing:3px;line-height:.95;margin:18px 0}.title span{color:var(--red)}.subtitle{font-size:11px;line-height:1.8;letter-spacing:1px;color:#c8bdb2;margin:20px auto;max-width:350px}
+#play{border-radius:2px;width:190px;height:48px;background:#9d1d30;border:1px solid var(--gold);font-size:11px;letter-spacing:3px}
+.small{font-size:9px;color:#9e9389;margin-top:18px;letter-spacing:1px}
+#win{position:fixed;z-index:8;inset:0;display:none;align-items:center;justify-content:center;text-align:center;background:#05060bdc;letter-spacing:3px}
+@media(min-width:800px){#controls{height:150px}#stick{width:100px;height:100px}#nub{left:27px;top:27px}.actions{grid-template-columns:repeat(3,66px)}}
+</style>
+</head>
+<body>
+<div id="game"></div><div id="vignette"></div>
+<div id="top"><div><div class="brand">REDLINE / DARK DECO</div><div class="mission">MISSION 01 · THE RED TOWER</div></div><div id="objective">OBJECTIVE: REACH THE TOWER<br>THEN LOCATE THE TARGET</div></div>
+<div id="status">EXPOSURE<div class="bar"><i id="exposure"></i></div><div id="alert">UNDETECTED</div></div>
+<div id="controls">
+ <div id="stick"><div id="nub"></div></div>
+ <div class="actions">
+  <button id="crouch">CROUCH</button><button id="vision">ASSASSIN<br>VISION</button>
+  <button id="interact">INTERACT</button><button id="run">RUN</button>
+ </div>
+</div>
+<div id="hint">LEFT STICK: MOVE · DRAG SCREEN: LOOK · GET CLOSE TO THE RED TOWER</div>
+<div id="start"><div class="panel"><div class="eyebrow">A CITY BUILT ON SECRETS</div><div class="title">REDLINE:<br><span>DARK DECO</span></div><div class="subtitle">A THIRD-PERSON STEALTH PROTOTYPE<br>MISSION 01: THE RED TOWER<br><br>Move through the rain-soaked district. Avoid the patrols. Reach the tower and find your mark.</div><button id="play">ENTER THE CITY</button><div class="small">MOBILE CONTROLS · BEST EXPERIENCED IN LANDSCAPE</div></div></div>
+<div id="win"><div><div class="eyebrow">MISSION UPDATE</div><h1>THE TARGET IS IN SIGHT</h1><p style="font-size:11px;color:#c5a36a">PROTOTYPE OBJECTIVE REACHED</p><button onclick="location.reload()" style="border-radius:2px;width:180px">REPLAY</button></div></div>
+<script>
+function loadThree(urls, index=0){
+  if(index>=urls.length){
+    document.getElementById('start').innerHTML='<div class="panel"><div class="title">ENGINE <span>UNAVAILABLE</span></div><p class="subtitle">The 3D engine could not load. Check your internet connection, then refresh this page.</p><button id="retry" onclick="location.reload()">RETRY</button></div>';
+    return;
+  }
+  const script=document.createElement('script');
+  script.src=urls[index];
+  script.onload=()=>bootGame();
+  script.onerror=()=>loadThree(urls,index+1);
+  document.head.appendChild(script);
+}
+function bootGame(){
+(()=>{
+
+const root=document.getElementById('game');
+if(!window.THREE){root.innerHTML='<div style="padding:30px;color:white">Three.js could not load. Check your internet connection and refresh.</div>';return;}
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x090b12);scene.fog=new THREE.FogExp2(0x090b12,.012);
+const camera=new THREE.PerspectiveCamera( sixty(),innerWidth/innerHeight,.1,500);
+function sixty(){return 62}
+const renderer=new THREE.WebGLRenderer({antialias:false,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0x73809a,0x120b12,1.5));
+const moon=new THREE.DirectionalLight(0xb6c4e0,2.1);moon.position.set(-25,45,20);moon.castShadow=true;moon.shadow.mapSize.set(1024,1024);scene.add(moon);
+const redLight=new THREE.PointLight(0xb51d35,35,95);redLight.position.set(0,18,-42);scene.add(redLight);
+const gold=new THREE.PointLight(0xd6a45f,18,40);gold.position.set(0,8,-54);scene.add(gold);
+const mats={
+ ground:new THREE.MeshStandardMaterial({color:0x17191f,roughness:.24,metalness:.55}),
+ stone:new THREE.MeshStandardMaterial({color:0x292630,roughness:.78,metalness:.18}),
+ dark:new THREE.MeshStandardMaterial({color:0x101117,roughness:.55,metalness:.35}),
+ red:new THREE.MeshStandardMaterial({color:0x721729,roughness:.48,metalness:.25}),
+ brass:new THREE.MeshStandardMaterial({color:0xb28b52,roughness:.35,metalness:.7}),
+ glass:new THREE.MeshStandardMaterial({color:0x172330,roughness:.12,metalness:.65,emissive:0x101c2b,emissiveIntensity:.7}),
+ player:new THREE.MeshStandardMaterial({color:0x11131a,roughness:.7}),
+ skin:new THREE.MeshStandardMaterial({color:0x98745e,roughness:.8}),
+ guard:new THREE.MeshStandardMaterial({color:0x35313a,roughness:.8})
+};
+function box(x,y,z,sx,sy,sz,mat,cast=true){const m=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat);m.position.set(x,y,z);m.castShadow=cast;m.receiveShadow=true;scene.add(m);return m}
+box(0,-.55,0,240,1,240,mats.ground,false);
+// Road slabs, deco paving and brass seams
+for(let x=-100;x<=100;x+=10)box(x,-.015,0,.08,.025,220,mats.brass,false);
+for(let z=-100;z<=100;z+=10)box(0,-.014,z,220,.025,.08,mats.brass,false);
+// City blocks with stepped crowns, windows and vertical deco ribs
+function building(x,z,w,d,h,hero=false){
+ const base=box(x,h/2-0.5,z,w,h,d,hero?mats.red:mats.stone);
+ box(x,h+.15,z,w+1,.3,d+1,mats.dark);
+ const tiers=hero?5:3;
+ for(let i=0;i<tiers;i++){
+  const yy=h+0.5+i*(hero?1.35:1.0), scale=1-i*.105;
+  box(x,yy,z,w*scale,.28,d*scale,mats.brass);
+ }
+ for(let side=-1;side<=1;side+=2){
+  for(let k=-Math.floor(w/2)+1;k<Math.floor(w/2);k+=3){
+   box(x+k,h*.47,z+side*(d/2+.035),.13,h*.78,.08,mats.brass,false);
+   for(let yy=3;yy<h-2;yy+=4)box(x+k,yy,z+side*(d/2+.08),1.15,1.7,.09,mats.glass,false);
+  }
+ }
+ for(let k=-Math.floor(d/2)+2;k<Math.floor(d/2);k+=4)box(x+ (w/2+.04),h*.5,z+k,.12,h*.85,.12,mats.brass,false);
+ if(hero){
+  for(let i=0;i<4;i++){const a=box(x-w*.32+i*w*.21,h*.55,z+d/2+.12,1.1,h*.68,.16,mats.glass,false);a.material=mats.glass}
+  box(x,h+7,z,w*.45,10,d*.45,mats.dark);
+ }
+}
+building(-32,-35,24,25,37);building(34,-28,28,24,48);building(-43,27,25,28,31);building(42,35,30,24,43);
+building(0,-62,30,24,68,true);building(-75,-20,22,28,29);building(75,0,25,30,35);building(0,65,34,22,38);
+for(let i=0;i<14;i++){const x=(Math.random()-.5)*180,z=(Math.random()-.5)*180;if(Math.abs(x)<22&&z<5&&z>-75)continue;building(x,z,12+Math.random()*8,12+Math.random()*8,15+Math.random()*25)}
+// street lamps
+for(let x=-50;x<=50;x+=25){for(let z=-15;z<=25;z+=40){box(x,3,z,.18,6,.18,mats.brass);box(x,6,z,.8,.16,.8,mats.brass);const l=new THREE.PointLight(0xc48a60,3,17);l.position.set(x,5.5,z);scene.add(l)}}
+// hero tower entrance and glowing target marker
+box(0,2,-49,9,5,.5,mats.dark);box(0,4.8,-49,.8,7,.7,mats.brass);box(0,1,-48.65,3,2.5,.12,mats.red);
+const marker=new THREE.Mesh(new THREE.TorusGeometry(1.7,.12,8,32),new THREE.MeshBasicMaterial({color:0xe33a4d}));marker.position.set(0,10,-50);scene.add(marker);
+// player stylized but proportioned humanoid
+const player=new THREE.Group();scene.add(player);
+const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.85,4,8),mats.player);torso.position.y=1.45;torso.castShadow=true;player.add(torso);
+const head=new THREE.Mesh(new THREE.SphereGeometry(.32,12,10),mats.skin);head.position.y=2.25;player.add(head);
+const coat=new THREE.Mesh(new THREE.BoxGeometry(1.05,1.05,.22),mats.dark);coat.position.set(0,1.35,-.08);player.add(coat);
+for(const s of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.18,.72,3,7),mats.dark);leg.position.set(s*.24,.48,0);player.add(leg);const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.14,.65,3,7),mats.player);arm.position.set(s*.58,1.48,0);arm.rotation.z=s*.12;player.add(arm)}
+player.position.set(0,0,12);
+// guards
+const guards=[];function makeGuard(x,z,phase){const g=new THREE.Group();scene.add(g);const body=new THREE.Mesh(new THREE.CapsuleGeometry(.42,.8,4,8),mats.guard);body.position.y=1.35;g.add(body);const h=new THREE.Mesh(new THREE.SphereGeometry(.28,10,8),mats.skin);h.position.y=2.15;g.add(h);g.position.set(x,0,z);guards.push({g,x,z,phase,alert:0});}
+makeGuard(-11,-12,0);makeGuard(12,-30,2);makeGuard(-8,-43,4);makeGuard(19,4,1);
+let yaw=0,pitch=.12,moveX=0,moveY=0,crouch=false,running=false,vision=false,exposure=0,started=false,lookTouch=null,lastX=0,lastY=0;
+const stick=document.getElementById('stick'),nub=document.getElementById('nub');
+function setStick(e){const r=stick.getBoundingClientRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy;const len=Math.hypot(dx,dy),max=42;if(len>max){dx=dx/len*max;dy=dy/len*max}moveX=dx/max;moveY=dy/max;nub.style.transform=`translate(${dx}px,${dy}px)`}
+stick.addEventListener('pointerdown',e=>{stick.setPointerCapture(e.pointerId);setStick(e)});stick.addEventListener('pointermove',e=>{if(e.buttons)setStick(e)});for(const ev of ['pointerup','pointercancel'])stick.addEventListener(ev,()=>{moveX=moveY=0;nub.style.transform=''});
+renderer.domElement.addEventListener('pointerdown',e=>{if(e.clientX<innerWidth*.35&&e.clientY>innerHeight*.5)return;lookTouch={id:e.pointerId,x:e.clientX,y:e.clientY}});
+renderer.domElement.addEventListener('pointermove',e=>{if(!lookTouch||lookTouch.id!==e.pointerId)return;const dx=e.clientX-lookTouch.x,dy=e.clientY-lookTouch.y;yaw-=dx*.006;pitch=Math.max(-.12,Math.min(.65,pitch+dy*.004));lookTouch.x=e.clientX;lookTouch.y=e.clientY});
+for(const ev of ['pointerup','pointercancel'])renderer.domElement.addEventListener(ev,()=>lookTouch=null);
+document.getElementById('crouch').onclick=()=>{crouch=!crouch;document.getElementById('crouch').classList.toggle('active',crouch)};
+document.getElementById('run').onpointerdown=()=>running=true;document.getElementById('run').onpointerup=()=>running=false;document.getElementById('run').onpointercancel=()=>running=false;
+document.getElementById('vision').onclick=()=>{vision=!vision;document.getElementById('vision').classList.toggle('active',vision);scene.fog.density=vision?.004:.012;scene.background.set(vision?0x10121c:0x090b12);guards.forEach(o=>o.g.children.forEach(m=>m.material=vision?new THREE.MeshBasicMaterial({color:0xff304b}):m===o.g.children[0]?mats.guard:mats.skin));marker.material.color.set(vision?0xffd27a:0xe33a4d)};
+document.getElementById('interact').onclick=()=>{if(player.position.distanceTo(new THREE.Vector3(0,0,-47))<8)finish();else document.getElementById('alert').textContent='NOTHING TO INTERACT WITH'};
+function finish(){document.getElementById('win').style.display='flex'}
+document.getElementById('play').onclick=()=>{document.getElementById('start').style.display='none';started=true};
+function update(dt,t){
+ if(!started)return;
+ const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw)),right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));
+ const speed=crouch?2.1:running?7.2:4.1;const dir=forward.clone().multiplyScalar(-moveY).add(right.multiplyScalar(moveX));if(dir.length()>1)dir.normalize();
+ player.position.addScaledVector(dir,speed*dt);player.position.x=THREE.MathUtils.clamp(player.position.x,-105,105);player.position.z=THREE.MathUtils.clamp(player.position.z,-105,105);if(dir.lengthSq()>.01)player.rotation.y=Math.atan2(-dir.x,-dir.z);
+ player.position.y=0;
+ const camOffset=new THREE.Vector3(Math.sin(yaw)*7,4.1+pitch*3,Math.cos(yaw)*7);const desired=player.position.clone().add(camOffset);camera.position.lerp(desired,1-Math.pow(.001,dt));camera.lookAt(player.position.x,1.35,player.position.z);
+ let seen=false;
+ guards.forEach(o=>{const a=t*.00035+o.phase; o.g.position.x=o.x+Math.sin(a)*5;o.g.position.z=o.z+Math.cos(a)*4;o.g.rotation.y=Math.atan2(o.x-o.g.position.x,o.z-o.g.position.z);
+ const to=player.position.clone().sub(o.g.position);const dist=to.length();if(dist<15&&!crouch&&to.normalize().dot(new THREE.Vector3(0,0,1).applyQuaternion(o.g.quaternion))>.1)seen=true;});
+ exposure=THREE.MathUtils.clamp(exposure+(seen?dt*45:-dt*22),0,100);document.getElementById('exposure').style.width=(100-exposure)+'%';document.getElementById('alert').textContent=exposure>65?'COMPROMISED':seen?'SUSPICIOUS':'UNDETECTED';document.getElementById('alert').style.color=exposure>65?'#ff304b':seen?'#e2b66d':'#ddd';
+ marker.rotation.z=t*.0007;marker.position.y=10+Math.sin(t*.002)*.25;
+ document.getElementById('objective').innerHTML=player.position.z>-45?'OBJECTIVE: REACH THE RED TOWER':'OBJECTIVE: LOCATE THE TARGET<br>APPROACH THE ENTRANCE AND TAP INTERACT';
+}
+let last=performance.now();function loop(now){const dt=Math.min((now-last)/1000,.04);last=now;update(dt,now);renderer.render(scene,camera);requestAnimationFrame(loop)}requestAnimationFrame(loop);
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5))});
+})();
+}
+loadThree([
+ 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js',
+ 'https://unpkg.com/three@0.160.0/build/three.min.js'
+]);
+</script>
+</body>
+</html>
